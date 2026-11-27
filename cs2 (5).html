@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CS2 Challenge Wheel — Колесо Фортуны</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0d12;
+            background-image: 
+                radial-gradient(at 15% 0%, rgba(245, 158, 11, 0.14) 0px, transparent 48%),
+                radial-gradient(at 85% 100%, rgba(59, 130, 246, 0.14) 0px, transparent 50%),
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(180deg, #0b0d12 0%, #11141d 100%);
+            background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px, 100% 100%;
+            color: #f4f4f5;
+            overflow-x: hidden;
+        }
+        .font-display {
+            font-family: 'Montserrat', sans-serif;
+        }
+        .cs2-hud-frame {
+            position: relative;
+        }
+        .cs2-hud-frame::before,
+        .cs2-hud-frame::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-color: rgba(245, 158, 11, 0.55);
+            pointer-events: none;
+        }
+        .cs2-hud-frame::before {
+            top: -1px;
+            left: -1px;
+            border-top: 2px solid;
+            border-left: 2px solid;
+            border-top-left-radius: 6px;
+        }
+        .cs2-hud-frame::after {
+            bottom: -1px;
+            right: -1px;
+            border-bottom: 2px solid;
+            border-right: 2px solid;
+            border-bottom-right-radius: 6px;
+        }
+        .cs2-killfeed-item {
+            background: linear-gradient(90deg, rgba(15, 20, 31, 0.95) 0%, rgba(24, 31, 46, 0.85) 100%);
+            border-left: 3px solid var(--item-color, #f59e0b);
+        }
+        .font-display {
+            font-family: 'Montserrat', sans-serif;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { filter: drop-shadow(0 0 18px var(--glow-color, rgba(245, 158, 11, 0.45))); }
+            50% { filter: drop-shadow(0 0 32px var(--glow-color, rgba(245, 158, 11, 0.8))); }
+        }
+        .wheel-glow {
+            animation: pulseGlow 3s infinite ease-in-out;
+        }
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.88) translateY(16px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop-in {
+            animation: popIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes tacticalFloatLeft {
+            0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+            50% { transform: translateY(-10px) rotate(0.5deg); }
+        }
+        @keyframes tacticalFloatRight {
+            0%, 100% { transform: translateY(0px) rotate(1.5deg); }
+            50% { transform: translateY(-12px) rotate(-0.5deg); }
+        }
+        .minion-bg-left {
+            animation: tacticalFloatLeft 6.5s ease-in-out infinite;
+            filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 36px rgba(16, 185, 129, 0.28)) drop-shadow(0 0 65px rgba(0, 210, 255, 0.16));
+        }
+        .minion-bg-right {
+            animation: tacticalFloatRight 7.2s ease-in-out infinite;
+            filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 36px rgba(245, 158, 11, 0.30)) drop-shadow(0 0 65px rgba(239, 68, 68, 0.16));
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(17, 20, 29, 0.7);
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.7);
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.9);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-amber-500 selection:text-zinc-950 relative">
+
+    <!-- Фоновый атмосферный слой с двумя тактическими миньонами CS2 (AWP слева и AK-47 справа) -->
+    <div aria-hidden="true" class="fixed inset-0 pointer-events-none overflow-hidden z-0 select-none">
+        <!-- Мягкие тактические прожекторы на фоне -->
+        <div class="absolute -left-24 bottom-0 w-[440px] h-[440px] rounded-full bg-emerald-500/15 blur-[125px]"></div>
+        <div class="absolute -right-24 bottom-0 w-[440px] h-[440px] rounded-full bg-amber-500/15 blur-[125px]"></div>
+
+        <!-- ЛЕВЫЙ МИНЬОН-СНАЙПЕР (Детализированный 3D-объём, CT-шлем с микрофоном, кевлар и AWP) -->
+        <div class="minion-bg-left hidden sm:block fixed -left-14 md:-left-8 lg:-left-2 bottom-[-16px] w-[320px] md:w-[410px] lg:w-[475px] opacity-[0.34] md:opacity-[0.42] lg:opacity-[0.48] transition-opacity duration-500">
+            <svg viewBox="0 0 460 510" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto">
+                <defs>
+                    <!-- 3D объёмный градиент кожи с холодным студийным контровым светом справа -->
+                    <radialGradient id="minionBody3DL" cx="0.62" cy="0.35" r="0.65">
+                        <stop offset="0%" stop-color="#FEF08A"/>
+                        <stop offset="48%" stop-color="#EAB308"/>
+                        <stop offset="86%" stop-color="#A16207"/>
+                        <stop offset="100%" stop-color="#713F12"/>
+                    </radialGradient>
+                    <linearGradient id="ctRimLight" x1="1" y1="0.2" x2="0.1" y2="0.8">
+                        <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.85"/>
+                        <stop offset="45%" stop-color="#10B981" stop-opacity="0.25"/>
+                        <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+                    </linearGradient>
+                    <!-- Тёмный синий деним комбинезона -->
+                    <linearGradient id="denimGradL" x1="0.2" y1="0" x2="0.8" y2="1">
+                        <stop offset="0%" stop-color="#1E3A8A"/>
+                        <stop offset="55%" stop-color="#172554"/>
+                        <stop offset="100%" stop-color="#090D16"/>
+                    </linearGradient>
+                    <!-- Тактический кевларовый жилет CT -->
+                    <linearGradient id="ctKevlar3D" x1="0.15" y1="0" x2="0.85" y2="1">
+                        <stop offset="0%" stop-color="#334155"/>
+                        <stop offset="45%" stop-color="#1E293B"/>
+                        <stop offset="100%" stop-color="#090D16"/>
+                    </linearGradient>
+                    <!-- Шлем CT -->
+                    <linearGradient id="ctHelmet3D" x1="0.3" y1="0" x2="0.7" y2="1">
+                        <stop offset="0%" stop-color="#475569"/>
+                        <stop offset="50%" stop-color="#1E293B"/>
+                        <stop offset="100%" stop-color="#090D16"/>
+                    </linearGradient>
+                    <!-- Металлическая оправа гогглов -->
+                    <linearGradient id="chromeRimL" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#F8FAFC"/>
+                        <stop offset="35%" stop-color="#94A3B8"/>
+                        <stop offset="70%" stop-color="#334155"/>
+                        <stop offset="100%" stop-color="#CBD5E1"/>
+                    </linearGradient>
+                    <!-- Реалистичная оливково-зелёная ложа AWP -->
+                    <linearGradient id="awpOlive3D" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#4D7C0F"/>
+                        <stop offset="32%" stop-color="#365314"/>
+                        <stop offset="75%" stop-color="#1A2E05"/>
+                        <stop offset="100%" stop-color="#090D16"/>
+                    </linearGradient>
+                    <!-- Воронёная сталь ствола и оптики -->
+                    <linearGradient id="gunSteel3D" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#64748B"/>
+                        <stop offset="40%" stop-color="#1E293B"/>
+                        <stop offset="100%" stop-color="#020617"/>
+                    </linearGradient>
+                </defs>
+
+                <!-- Тактический HUD-радар на фоне -->
+                <circle cx="215" cy="260" r="185" stroke="#10B981" stroke-width="1.2" stroke-dasharray="6 10" opacity="0.45"/>
+                <circle cx="215" cy="260" r="145" stroke="#38BDF8" stroke-width="1" opacity="0.3"/>
+
+                <!-- Тень на полу -->
+                <ellipse cx="215" cy="494" rx="115" ry="12" fill="#000000" opacity="0.75"/>
+
+                <!-- Тактические берцы со шнуровкой -->
+                <g>
+                    <rect x="156" y="422" width="38" height="58" rx="10" fill="url(#denimGradL)"/>
+                    <rect x="224" y="422" width="38" height="58" rx="10" fill="url(#denimGradL)"/>
+                    <!-- Левый ботинок -->
+                    <path d="M144 468 H198 V492 H136 C136 479 140 468 144 468 Z" fill="#1E293B" stroke="#475569" stroke-width="1.8"/>
+                    <rect x="134" y="487" width="66" height="6" rx="2" fill="#090D16"/>
+                    <line x1="158" y1="473" x2="174" y2="473" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="156" y1="479" x2="174" y2="479" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+                    <!-- Правый ботинок -->
+                    <path d="M220 468 H274 C278 468 282 479 282 492 H220 V468 Z" fill="#1E293B" stroke="#475569" stroke-width="1.8"/>
+                    <rect x="218" y="487" width="66" height="6" rx="2" fill="#090D16"/>
+                    <line x1="244" y1="473" x2="260" y2="473" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="244" y1="479" x2="262" y2="479" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+                </g>
+
+                <!-- Руки (плечи + чёрные тактические перчатки) -->
+                <path d="M122 280 C92 296, 86 336, 128 346" stroke="url(#minionBody3DL)" stroke-width="26" stroke-linecap="round" fill="none"/>
+                <path d="M298 280 C328 294, 330 326, 286 334" stroke="url(#minionBody3DL)" stroke-width="26" stroke-linecap="round" fill="none"/>
+
+                <!-- Объёмное тело миньона -->
+                <rect x="118" y="88" width="184" height="345" rx="92" fill="url(#minionBody3DL)"/>
+                <!-- Контровой бирюзовый блик по правому краю силуэта -->
+                <rect x="118" y="88" width="184" height="345" rx="92" stroke="url(#ctRimLight)" stroke-width="4"/>
+
+                <!-- Джинсовый комбинезон под разгрузкой -->
+                <path d="M118 280 H302 V358 C302 406 266 433 210 433 C154 433 118 406 118 358 Z" fill="url(#denimGradL)"/>
+
+                <!-- Тактический шлем спецназа CT (PASGT/MICH) с рельсами и ПНВ-креплением -->
+                <path d="M108 164 C108 76, 312 76, 312 164 L305 182 C264 156, 156 156, 115 182 Z" fill="url(#ctHelmet3D)" stroke="#38BDF8" stroke-width="1.8"/>
+                <!-- Крепление ПНВ на лбу шлема -->
+                <rect x="194" y="96" width="32" height="26" rx="4" fill="#0F172A" stroke="#64748B" stroke-width="1.5"/>
+                <circle cx="210" cy="109" r="5" fill="#38BDF8" opacity="0.75"/>
+                <!-- Боковая тактическая рельса ARC -->
+                <path d="M116 144 H148 L154 156 H114 Z" fill="#0F172A" stroke="#475569" stroke-width="1.2"/>
+                <path d="M304 144 H272 L266 156 H306 Z" fill="#0F172A" stroke="#475569" stroke-width="1.2"/>
+
+                <!-- Активные тактические наушники Peltor + штанга микрофона -->
+                <rect x="98" y="156" width="20" height="52" rx="9" fill="#0F172A" stroke="#38BDF8" stroke-width="2"/>
+                <rect x="302" y="156" width="20" height="52" rx="9" fill="#0F172A" stroke="#38BDF8" stroke-width="2"/>
+                <path d="M106 204 Q112 246 164 252" stroke="#334155" stroke-width="4" stroke-linecap="round" fill="none"/>
+                <ellipse cx="168" cy="252" rx="7" ry="4.5" fill="#0F172A" stroke="#38BDF8" stroke-width="1.5"/>
+
+                <!-- Кожаный текстурированный ремешок очков с пряжками -->
+                <rect x="114" y="182" width="192" height="22" rx="4" fill="#090D16"/>
+                <rect x="122" y="180" width="10" height="26" rx="2" fill="#334155"/>
+                <rect x="288" y="180" width="10" height="26" rx="2" fill="#334155"/>
+
+                <!-- Объёмные металлические гогглы (Левый с тактическим визором, правый с реалистичной радужкой) -->
+                <!-- Левый гоггл -->
+                <circle cx="174" cy="194" r="38" fill="url(#chromeRimL)" stroke="#090D16" stroke-width="2"/>
+                <circle cx="174" cy="194" r="28" fill="#090D16"/>
+                <circle cx="174" cy="194" r="24" fill="#020617" stroke="#38BDF8" stroke-width="1.2"/>
+                <!-- Прицельная сетка визора -->
+                <circle cx="176" cy="194" r="14" stroke="#10B981" stroke-width="1.3" stroke-dasharray="3 2" opacity="0.9"/>
+                <line x1="152" y1="194" x2="200" y2="194" stroke="#38BDF8" stroke-width="1.2" opacity="0.75"/>
+                <line x1="176" y1="170" x2="176" y2="218" stroke="#38BDF8" stroke-width="1.2" opacity="0.75"/>
+                <circle cx="176" cy="194" r="3.5" fill="#10B981"/>
+                <!-- Блик стекла -->
+                <path d="M156 178 A22 22 0 0 1 188 174" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.45" fill="none"/>
+
+                <!-- Правый гоггл -->
+                <circle cx="246" cy="194" r="38" fill="url(#chromeRimL)" stroke="#090D16" stroke-width="2"/>
+                <circle cx="246" cy="194" r="28" fill="#090D16"/>
+                <circle cx="246" cy="194" r="25" fill="#F1F5F9"/>
+                <!-- Тень верхнего века -->
+                <path d="M221 190 A25 25 0 0 1 271 190 C260 183, 232 183, 221 190 Z" fill="#94A3B8" opacity="0.55"/>
+                <!-- Детализированная радужка и зрачок -->
+                <circle cx="248" cy="195" r="11.5" fill="#78350F" stroke="#451A03" stroke-width="1.5"/>
+                <circle cx="248" cy="195" r="8" fill="#B45309"/>
+                <circle cx="248" cy="195" r="5" fill="#090D16"/>
+                <circle cx="252" cy="191" r="2.8" fill="#FFFFFF"/>
+                <circle cx="244" cy="198" r="1.2" fill="#FFFFFF" opacity="0.7"/>
+
+                <!-- Сосредоточенная ухмылка снайпера -->
+                <path d="M186 247 Q212 256 238 245" stroke="#422006" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+
+                <!-- Многослойный кевларовый бронежилет CT с стропами MOLLE и подсумками -->
+                <path d="M126 266 L154 266 L162 280 H258 L266 266 L294 266 L300 356 C300 392 268 412 210 412 C152 412 120 392 120 356 Z"
+                    fill="url(#ctKevlar3D)" stroke="#38BDF8" stroke-width="1.8"/>
+                <!-- Плечевые лямки и фастексы -->
+                <rect x="134" y="262" width="22" height="24" rx="3" fill="#0F172A" stroke="#475569" stroke-width="1.5"/>
+                <rect x="264" y="262" width="22" height="24" rx="3" fill="#0F172A" stroke="#475569" stroke-width="1.5"/>
+                <!-- Нагрудный патч CT-FORCE -->
+                <rect x="172" y="286" width="76" height="20" rx="4" fill="#090D16" stroke="#38BDF8" stroke-width="1.3"/>
+                <text x="210" y="300" text-anchor="middle" fill="#38BDF8" font-family="Montserrat, sans-serif" font-weight="900" font-size="11" letter-spacing="2">CT-UNIT</text>
+                <!-- Три объёмных тактических подсумка с клапанами -->
+                <rect x="136" y="314" width="42" height="58" rx="6" fill="#0F172A" stroke="#475569" stroke-width="1.8"/>
+                <path d="M136 314 H178 V334 L157 340 L136 334 Z" fill="#1E293B" stroke="#38BDF8" stroke-width="1.2"/>
+                <rect x="189" y="314" width="42" height="58" rx="6" fill="#0F172A" stroke="#475569" stroke-width="1.8"/>
+                <path d="M189 314 H231 V334 L210 340 L189 334 Z" fill="#1E293B" stroke="#38BDF8" stroke-width="1.2"/>
+                <rect x="242" y="314" width="42" height="58" rx="6" fill="#0F172A" stroke="#475569" stroke-width="1.8"/>
+                <path d="M242 314 H284 V334 L263 340 L242 334 Z" fill="#1E293B" stroke="#38BDF8" stroke-width="1.2"/>
+
+                <!-- ВЫСОКОДЕТАЛИЗИРОВАННАЯ СНАЙПЕРСКАЯ ВИНТОВКА AWP (Accuracy International Arctic Warfare) -->
+                <g transform="rotate(-7 230 330)">
+                    <!-- Каннелированный (рифлёный) длинный ствол -->
+                    <rect x="275" y="304" width="152" height="11" rx="2" fill="url(#gunSteel3D)" stroke="#94A3B8" stroke-width="1.2"/>
+                    <line x1="285" y1="308" x2="418" y2="308" stroke="#64748B" stroke-width="1.4" stroke-dasharray="6 3"/>
+                    <!-- Массивный дульный тормоз-компенсатор AWP -->
+                    <rect x="424" y="299" width="28" height="21" rx="3" fill="#0F172A" stroke="#10B981" stroke-width="1.8"/>
+                    <rect x="430" y="302" width="4" height="15" fill="#020617"/>
+                    <rect x="438" y="302" width="4" height="15" fill="#020617"/>
+                    <rect x="445" y="302" width="4" height="15" fill="#020617"/>
+
+                    <!-- Регулируемая щека приклада и затыльник -->
+                    <rect x="36" y="304" width="12" height="46" rx="3" fill="#090D16" stroke="#475569" stroke-width="1.5"/>
+                    <path d="M56 304 Q82 296 108 304 Z" fill="#0F172A" stroke="#64748B" stroke-width="1.3"/>
+
+                    <!-- Оливково-зелёное шасси / ложа AWP -->
+                    <path d="M48 306 L126 306 L148 297 L284 297 L288 326 L202 330 L176 350 L140 350 L128 330 L92 330 L85 352 L48 350 Z"
+                        fill="url(#awpOlive3D)" stroke="#10B981" stroke-width="2" stroke-linejoin="round"/>
+                    <!-- Вырез в прикладе под большой палец -->
+                    <rect x="92" y="313" width="28" height="13" rx="6" fill="#090D16" stroke="#10B981" stroke-width="1.4"/>
+                    <!-- Вентиляционные слоты на цевье -->
+                    <rect x="236" y="306" width="14" height="5" rx="2" fill="#090D16"/>
+                    <rect x="256" y="306" width="14" height="5" rx="2" fill="#090D16"/>
+
+                    <!-- Затворная группа и рукоять перезарядки -->
+                    <rect x="164" y="294" width="76" height="10" rx="2" fill="#334155"/>
+                    <circle cx="166" cy="306" r="5.5" fill="#CBD5E1" stroke="#090D16" stroke-width="1.5"/>
+
+                    <!-- Снайперский магазин на 10 патронов -->
+                    <rect x="206" y="328" width="28" height="28" rx="3" fill="#0F172A" stroke="#64748B" stroke-width="1.8" transform="rotate(8 206 328)"/>
+                    <line x1="210" y1="336" x2="230" y2="338" stroke="#334155" stroke-width="2"/>
+                    <line x1="208" y1="344" x2="228" y2="346" stroke="#334155" stroke-width="2"/>
+
+                    <!-- Складные тактические сошки Harris -->
+                    <line x1="282" y1="326" x2="306" y2="362" stroke="#475569" stroke-width="4.5" stroke-linecap="round"/>
+                    <line x1="282" y1="326" x2="294" y2="364" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"/>
+                    <circle cx="306" cy="362" r="4" fill="#0F172A" stroke="#94A3B8" stroke-width="1.5"/>
+
+                    <!-- Массивный оптический прицел Schmidt & Bender с блендой и барабанчиками -->
+                    <rect x="174" y="282" width="12" height="15" fill="#0F172A" stroke="#475569" stroke-width="1.2"/>
+                    <rect x="228" y="282" width="12" height="15" fill="#0F172A" stroke="#475569" stroke-width="1.2"/>
+                    <!-- Барабанчик поправок -->
+                    <rect x="200" y="262" width="14" height="8" rx="2" fill="#334155" stroke="#38BDF8" stroke-width="1.2"/>
+                    <path d="M148 269 H262 L276 262 V289 L262 282 H148 L138 287 V264 L148 269 Z"
+                        fill="url(#gunSteel3D)" stroke="#38BDF8" stroke-width="2"/>
+                    <!-- Изумрудно-красный просветлённый блик выходной линзы -->
+                    <ellipse cx="275" cy="275.5" rx="3" ry="10.5" fill="#10B981"/>
+                    <ellipse cx="275" cy="273" rx="1.5" ry="5" fill="#A7F3D0"/>
+                </g>
+
+                <!-- Тактические перчатки с кевларовыми костяшками, удерживающие AWP -->
+                <g>
+                    <circle cx="152" cy="342" r="18" fill="#0F172A" stroke="#38BDF8" stroke-width="2.2"/>
+                    <path d="M142 336 H162" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="268" cy="326" r="18" fill="#0F172A" stroke="#38BDF8" stroke-width="2.2"/>
+                    <path d="M258 320 H278" stroke="#64748B" stroke-width="3" stroke-linecap="round"/>
+                </g>
+            </svg>
+        </div>
+
+        <!-- ПРАВЫЙ МИНЬОН-ШТУРМОВИК (Детализированный 3D-объём, шемаг/бандана, разгрузка T-Side и AK-47) -->
+        <div class="minion-bg-right hidden sm:block fixed -right-14 md:-right-8 lg:-right-2 bottom-[-16px] w-[320px] md:w-[410px] lg:w-[475px] opacity-[0.34] md:opacity-[0.42] lg:opacity-[0.48] transition-opacity duration-500">
+            <svg viewBox="0 0 460 510" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto">
+                <defs>
+                    <!-- 3D объёмный градиент кожи с тёплым янтарным контровым светом слева -->
+                    <radialGradient id="minionBody3DR" cx="0.38" cy="0.35" r="0.65">
+                        <stop offset="0%" stop-color="#FEF08A"/>
+                        <stop offset="48%" stop-color="#EAB308"/>
+                        <stop offset="86%" stop-color="#A16207"/>
+                        <stop offset="100%" stop-color="#713F12"/>
+                    </radialGradient>
+                    <linearGradient id="tRimLight" x1="0" y1="0.2" x2="0.9" y2="0.8">
+                        <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.9"/>
+                        <stop offset="45%" stop-color="#EF4444" stop-opacity="0.28"/>
+                        <stop offset="100%" stop-color="#1C1917" stop-opacity="0"/>
+                    </linearGradient>
+                    <!-- Тёмный комбинезон -->
+                    <linearGradient id="denimGradR" x1="0.8" y1="0" x2="0.2" y2="1">
+                        <stop offset="0%" stop-color="#292524"/>
+                        <stop offset="55%" stop-color="#1C1917"/>
+                        <stop offset="100%" stop-color="#090D16"/>
+                    </linearGradient>
+                    <!-- Разгрузка T-Side -->
+                    <linearGradient id="tKevlar3D" x1="0.85" y1="0" x2="0.15" y2="1">
+                        <stop offset="0%" stop-color="#57534E"/>
+                        <stop offset="40%" stop-color="#292524"/>
+                        <stop offset="100%" stop-color="#0C0A09"/>
+                    </linearGradient>
+                    <!-- Лакированное оружейное дерево AK-47 (орех/берёза с прожилками) -->
+                    <linearGradient id="akWood3D" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#F59E0B"/>
+                        <stop offset="35%" stop-color="#B45309"/>
+                        <stop offset="75%" stop-color="#78350F"/>
+                        <stop offset="100%" stop-color="#451A03"/>
+                    </linearGradient>
+                    <!-- Металлическая оправа гогглов -->
+                    <linearGradient id="chromeRimR" x1="1" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#F8FAFC"/>
+                        <stop offset="35%" stop-color="#94A3B8"/>
+                        <stop offset="70%" stop-color="#334155"/>
+                        <stop offset="100%" stop-color="#CBD5E1"/>
+                    </linearGradient>
+                </defs>
+
+                <!-- Тактический HUD-радар на фоне -->
+                <circle cx="245" cy="260" r="185" stroke="#F59E0B" stroke-width="1.2" stroke-dasharray="10 6" opacity="0.45"/>
+                <circle cx="245" cy="260" r="145" stroke="#EF4444" stroke-width="1" opacity="0.3"/>
+
+                <!-- Тень на полу -->
+                <ellipse cx="245" cy="494" rx="115" ry="12" fill="#000000" opacity="0.75"/>
+
+                <!-- Ботинки со шнуровкой -->
+                <g>
+                    <rect x="198" y="422" width="38" height="58" rx="10" fill="url(#denimGradR)"/>
+                    <rect x="266" y="422" width="38" height="58" rx="10" fill="url(#denimGradR)"/>
+                    <path d="M184 468 H238 V492 H176 C176 479 180 468 184 468 Z" fill="#292524" stroke="#78716C" stroke-width="1.8"/>
+                    <rect x="174" y="487" width="66" height="6" rx="2" fill="#090D16"/>
+                    <line x1="198" y1="473" x2="214" y2="473" stroke="#A8A29E" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="196" y1="479" x2="214" y2="479" stroke="#A8A29E" stroke-width="2" stroke-linecap="round"/>
+
+                    <path d="M262 468 H316 C320 468 324 479 324 492 H262 V468 Z" fill="#292524" stroke="#78716C" stroke-width="1.8"/>
+                    <rect x="260" y="487" width="66" height="6" rx="2" fill="#090D16"/>
+                    <line x1="286" y1="473" x2="302" y2="473" stroke="#A8A29E" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="286" y1="479" x2="304" y2="479" stroke="#A8A29E" stroke-width="2" stroke-linecap="round"/>
+                </g>
+
+                <!-- Руки штурмовика -->
+                <path d="M162 280 C132 294, 130 326, 174 334" stroke="url(#minionBody3DR)" stroke-width="26" stroke-linecap="round" fill="none"/>
+                <path d="M338 280 C368 296, 374 336, 332 346" stroke="url(#minionBody3DR)" stroke-width="26" stroke-linecap="round" fill="none"/>
+
+                <!-- Объёмное тело миньона -->
+                <rect x="158" y="88" width="184" height="345" rx="92" fill="url(#minionBody3DR)"/>
+                <!-- Тёплый янтарный контровой свет по левому краю силуэта -->
+                <rect x="158" y="88" width="184" height="345" rx="92" stroke="url(#tRimLight)" stroke-width="4"/>
+
+                <!-- Комбинезон -->
+                <path d="M158 280 H342 V358 C342 406 306 433 250 433 C194 433 158 406 158 358 Z" fill="url(#denimGradR)"/>
+
+                <!-- Развевающийся узел и хвосты красной банданы -->
+                <path d="M338 144 L388 126 L372 152 L396 168 L338 166 Z" fill="#991B1B" stroke="#F59E0B" stroke-width="1.5" stroke-linejoin="round"/>
+                <circle cx="342" cy="155" r="10" fill="#7F1D1D" stroke="#F59E0B" stroke-width="1.5"/>
+                <!-- Повязка со складками ткани на лбу -->
+                <path d="M156 142 C205 136, 295 136, 344 142 L346 168 C295 162, 205 162, 154 168 Z" fill="#B91C1C" stroke="#F59E0B" stroke-width="2"/>
+                <path d="M172 150 Q250 144 328 150" stroke="#7F1D1D" stroke-width="2" fill="none"/>
+                <path d="M168 159 Q250 153 332 159" stroke="#EF4444" stroke-width="1.5" opacity="0.6" fill="none"/>
+
+                <!-- Кожаный ремешок очков с пряжками -->
+                <rect x="154" y="182" width="192" height="22" rx="4" fill="#090D16"/>
+                <rect x="162" y="180" width="10" height="26" rx="2" fill="#334155"/>
+                <rect x="328" y="180" width="10" height="26" rx="2" fill="#334155"/>
+
+                <!-- Объёмные металлические гогглы с выразительными глазами -->
+                <!-- Левый гоггл -->
+                <circle cx="214" cy="194" r="38" fill="url(#chromeRimR)" stroke="#090D16" stroke-width="2"/>
+                <circle cx="214" cy="194" r="28" fill="#090D16"/>
+                <circle cx="214" cy="194" r="25" fill="#FFFBEB"/>
+                <path d="M189 190 A25 25 0 0 1 239 190 C228 183, 200 183, 189 190 Z" fill="#D6D3D1" opacity="0.6"/>
+                <circle cx="210" cy="195" r="11.5" fill="#78350F" stroke="#451A03" stroke-width="1.5"/>
+                <circle cx="210" cy="195" r="8" fill="#D97706"/>
+                <circle cx="210" cy="195" r="5" fill="#090D16"/>
+                <circle cx="206" cy="191" r="2.8" fill="#FFFFFF"/>
+
+                <!-- Правый гоггл -->
+                <circle cx="286" cy="194" r="38" fill="url(#chromeRimR)" stroke="#090D16" stroke-width="2"/>
+                <circle cx="286" cy="194" r="28" fill="#090D16"/>
+                <circle cx="286" cy="194" r="25" fill="#FFFBEB"/>
+                <path d="M261 190 A25 25 0 0 1 311 190 C300 183, 272 183, 261 190 Z" fill="#D6D3D1" opacity="0.6"/>
+                <circle cx="282" cy="195" r="11.5" fill="#78350F" stroke="#451A03" stroke-width="1.5"/>
+                <circle cx="282" cy="195" r="8" fill="#D97706"/>
+                <circle cx="282" cy="195" r="5" fill="#090D16"/>
+                <circle cx="278" cy="191" r="2.8" fill="#FFFFFF"/>
+
+                <!-- Дерзкая ухмылка T-Side -->
+                <path d="M216 244 Q246 262 276 242" stroke="#422006" stroke-width="4" stroke-linecap="round" fill="none"/>
+                <path d="M226 247 H266" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+
+                <!-- Тактическая разгрузка T-Side с патронташем и подсумками -->
+                <path d="M166 266 L194 266 L202 280 H298 L306 266 L334 266 L340 356 C340 392 308 412 250 412 C192 412 160 392 160 356 Z"
+                    fill="url(#tKevlar3D)" stroke="#F59E0B" stroke-width="1.8"/>
+                <!-- Плечевые лямки -->
+                <rect x="174" y="262" width="22" height="24" rx="3" fill="#1C1917" stroke="#57534E" stroke-width="1.5"/>
+                <rect x="304" y="262" width="22" height="24" rx="3" fill="#1C1917" stroke="#57534E" stroke-width="1.5"/>
+                <!-- Нагрудный патч AK-47 -->
+                <rect x="212" y="286" width="76" height="20" rx="4" fill="#0C0A09" stroke="#F59E0B" stroke-width="1.3"/>
+                <text x="250" y="300" text-anchor="middle" fill="#F59E0B" font-family="Montserrat, sans-serif" font-weight="900" font-size="11" letter-spacing="2">T-FORCE</text>
+                <!-- Три подсумка под рожки 7.62 -->
+                <rect x="176" y="314" width="42" height="58" rx="6" fill="#1C1917" stroke="#57534E" stroke-width="1.8"/>
+                <path d="M176 314 H218 V334 L197 340 L176 334 Z" fill="#292524" stroke="#F59E0B" stroke-width="1.2"/>
+                <rect x="229" y="314" width="42" height="58" rx="6" fill="#1C1917" stroke="#57534E" stroke-width="1.8"/>
+                <path d="M229 314 H271 V334 L250 340 L229 334 Z" fill="#292524" stroke="#F59E0B" stroke-width="1.2"/>
+                <rect x="282" y="314" width="42" height="58" rx="6" fill="#1C1917" stroke="#57534E" stroke-width="1.8"/>
+                <path d="M282 314 H324 V334 L303 340 L282 334 Z" fill="#292524" stroke="#F59E0B" stroke-width="1.2"/>
+
+                <!-- ВЫСОКОДЕТАЛИЗИРОВАННЫЙ АВТОМАТ AK-47 (Деревянный приклад и цевьё, затвор, ребристый рожок) -->
+                <g transform="rotate(8 230 330)">
+                    <!-- Ствол, шомпол, газовая трубка и мушка AK-47 -->
+                    <rect x="24" y="304" width="128" height="9" rx="2" fill="url(#gunSteel3D)" stroke="#94A3B8" stroke-width="1.2"/>
+                    <!-- Шомпол под стволом -->
+                    <line x1="36" y1="316" x2="104" y2="316" stroke="#64748B" stroke-width="2"/>
+                    <!-- Газовая трубка -->
+                    <rect x="64" y="293" width="88" height="8" rx="2" fill="#334155"/>
+                    <!-- Высокая стойка мушки с намушником -->
+                    <path d="M36 304 L41 284 L48 284 L48 304 Z" fill="#0F172A" stroke="#94A3B8" stroke-width="1.4"/>
+                    <!-- Фирменный скошенный компенсатор AKM/AK-47 -->
+                    <path d="M8 302 L26 302 L26 314 L13 314 Z" fill="#090D16" stroke="#F59E0B" stroke-width="1.8"/>
+
+                    <!-- Деревянное цевьё и накладка газовой трубки с вентиляцией -->
+                    <rect x="98" y="292" width="64" height="23" rx="4" fill="url(#akWood3D)" stroke="#F59E0B" stroke-width="1.8"/>
+                    <rect x="112" y="297" width="10" height="4" rx="1.5" fill="#451A03"/>
+                    <rect x="132" y="297" width="10" height="4" rx="1.5" fill="#451A03"/>
+                    <line x1="98" y1="303" x2="162" y2="303" stroke="#451A03" stroke-width="1.8"/>
+
+                    <!-- Ребристая крышка ствольной коробки и заклёпки -->
+                    <rect x="162" y="291" width="108" height="28" rx="3" fill="url(#gunSteel3D)" stroke="#94A3B8" stroke-width="1.8"/>
+                    <!-- Затворная рама из полированной стали -->
+                    <rect x="192" y="296" width="44" height="9" rx="2" fill="#E2E8F0"/>
+                    <circle cx="170" cy="313" r="2" fill="#94A3B8"/>
+                    <circle cx="258" cy="313" r="2" fill="#94A3B8"/>
+                    <!-- Прицельная планка -->
+                    <rect x="164" y="286" width="18" height="5" rx="1" fill="#475569"/>
+
+                    <!-- Фирменный изогнутый ребристый магазин (рожок 7.62×39) -->
+                    <path d="M184 319 L214 319 C211 350, 199 374, 180 390 L154 380 C171 364, 181 344, 184 319 Z"
+                        fill="url(#gunSteel3D)" stroke="#F59E0B" stroke-width="2" stroke-linejoin="round"/>
+                    <!-- Рёбра жёсткости на рожке -->
+                    <line x1="179" y1="335" x2="205" y2="340" stroke="#64748B" stroke-width="2"/>
+                    <line x1="174" y1="351" x2="199" y2="357" stroke="#64748B" stroke-width="2"/>
+                    <line x1="167" y1="366" x2="191" y2="373" stroke="#64748B" stroke-width="2"/>
+
+                    <!-- Спусковая скоба и деревянная рукоять с насечкой -->
+                    <path d="M216 319 Q224 333 236 326" stroke="#94A3B8" stroke-width="2" fill="none"/>
+                    <polygon points="238,319 258,319 270,358 247,360" fill="url(#akWood3D)" stroke="#F59E0B" stroke-width="1.8"/>
+
+                    <!-- Деревянный приклад AK-47 с металлическим затыльником и антабкой -->
+                    <path d="M270 294 L374 301 L374 348 L270 319 Z" fill="url(#akWood3D)" stroke="#F59E0B" stroke-width="2" stroke-linejoin="round"/>
+                    <rect x="371" y="300" width="7" height="49" rx="2" fill="#334155" stroke="#94A3B8" stroke-width="1.2"/>
+                    <path d="M286 306 Q324 309 358 316" stroke="#451A03" stroke-width="2" opacity="0.65" fill="none"/>
+                </g>
+
+                <!-- Тактические перчатки с кевларовыми костяшками, удерживающие AK-47 -->
+                <g>
+                    <circle cx="152" cy="326" r="18" fill="#1C1917" stroke="#F59E0B" stroke-width="2.2"/>
+                    <path d="M142 320 H162" stroke="#78716C" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="268" cy="342" r="18" fill="#1C1917" stroke="#F59E0B" stroke-width="2.2"/>
+                    <path d="M258 336 H278" stroke="#78716C" stroke-width="3" stroke-linecap="round"/>
+                </g>
+            </svg>
+        </div>
+    </div>
+
+    <!-- Верхняя киберспортивная панель -->
+    <header class="w-full border-b border-slate-800/80 bg-[#0d1017]/85 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Логотип -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/25 border border-amber-400/30">
+                    <svg class="w-6 h-6 text-zinc-950" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M12 2v4m0 12v4M2 12h4m12 0h4m-2.93-7.07l-2.83 2.83m-8.48 8.48l-2.83 2.83m0-14.14l2.83 2.83m8.48 8.48l2.83 2.83"></path>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-display font-black text-lg sm:text-xl tracking-tight text-white">
+                            CS2 <span class="text-amber-400">WHEEL</span>
+                        </h1>
+                        <span class="px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                            2 ЭТАПА
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 font-medium">Челленджи и особые события</p>
+                </div>
+            </div>
+
+            <!-- Кнопки управления -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                <!-- Шпаргалка по всем категориям -->
+                <button onclick="openCheatSheet()"
+                    class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs sm:text-sm font-semibold text-slate-200 transition active:scale-95">
+                    <span>📋 Шпаргалка</span>
+                </button>
+
+                <!-- Сброс прогресса выпавших заданий -->
+                <button onclick="resetAllProgress()" title="Вернуть все убранные задания обратно в пул"
+                    class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs sm:text-sm font-semibold text-slate-300 transition active:scale-95">
+                    <span>♻️ Сброс пула</span>
+                </button>
+
+                <!-- Переключатель звука -->
+                <button id="soundToggleBtn" onclick="toggleSound()" title="Звуковые эффекты"
+                    class="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 transition active:scale-95">
+                    <svg id="soundOnIcon" class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                    </svg>
+                    <svg id="soundOffIcon" class="w-5 h-5 text-slate-500 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+                    </svg>
+                </button>
+
+                <!-- Постоянная кнопка возврата к выбору категории -->
+                <button id="resetToCategoryBtn" onclick="resetToCategories()"
+                    class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-500/50 text-xs sm:text-sm font-bold text-amber-300 transition-all shadow-sm active:scale-95">
+                    <span>🔄 В начало (выбор категории)</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Основная рабочая зона -->
+    <main class="relative z-10 flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 lg:py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- Левая колонка: Колесо Фортуны -->
+        <div class="lg:col-span-7 flex flex-col items-center">
+            
+            <!-- Статус-бар текущего этапа -->
+            <div class="w-full max-w-xl mb-5 flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-lg">
+                <div class="flex items-center gap-2.5">
+                    <span id="stageBadge" class="px-2.5 py-1 rounded-lg text-xs font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                        Этап 1 из 2
+                    </span>
+                    <h2 id="stageTitle" class="font-bold text-base sm:text-lg text-white">
+                        Выбор категории
+                    </h2>
+                </div>
+                <div id="categoryPill" class="hidden items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide">
+                    <!-- Заполняется через JS -->
+                </div>
+            </div>
+
+            <!-- Контейнер колеса -->
+            <div id="wheelWrapper" class="relative w-full max-w-[470px] aspect-square flex items-center justify-center my-2 wheel-glow" style="--glow-color: rgba(245, 158, 11, 0.45);">
+                
+                <!-- Внешний обод -->
+                <div class="absolute inset-0 rounded-full border-[6px] border-slate-800 shadow-2xl pointer-events-none"></div>
+
+                <!-- Стрелка-указатель -->
+                <div class="absolute -top-4 left-1/2 -translate-x-1/2 z-20 drop-shadow-[0_6px_10px_rgba(0,0,0,0.9)] pointer-events-none">
+                    <svg id="pointerSvg" width="46" height="54" viewBox="0 0 46 54" fill="none" xmlns="http://www.w3.org/2000/svg" class="transition-transform duration-75 origin-top">
+                        <path d="M23 52L4 14C2.5 11 4.5 4 10 4H36C41.5 4 43.5 11 42 14L23 52Z" fill="#F8FAFC" stroke="#090D16" stroke-width="3.5"/>
+                        <circle cx="23" cy="14" r="5.5" fill="#F59E0B"/>
+                    </svg>
+                </div>
+
+                <!-- Canvas колеса -->
+                <canvas id="wheelCanvas" onclick="spinWheel()" class="w-full h-full rounded-full cursor-pointer"></canvas>
+
+                <!-- Центральная кнопка -->
+                <button id="centerSpinBtn" onclick="spinWheel()"
+                    class="absolute z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#0b0d12] border-4 border-amber-400 shadow-[0_0_25px_rgba(0,0,0,0.95)] flex flex-col items-center justify-center group hover:scale-105 active:scale-95 transition-all cursor-pointer">
+                    <span class="font-display font-black text-xs sm:text-sm tracking-wider text-white group-hover:text-amber-300 transition">КРУТИТЬ</span>
+                    <span id="centerSubtext" class="text-[10px] text-amber-400 font-bold mt-0.5">СТАРТ</span>
+                </button>
+            </div>
+
+            <!-- Баннер автоперехода на Этап 2 -->
+            <div id="transitionBanner" class="hidden w-full max-w-xl mt-4 p-4 rounded-2xl bg-slate-900/95 border-2 border-amber-500/50 text-center animate-pop-in shadow-xl">
+                <p class="text-xs uppercase tracking-widest text-slate-400 font-bold mb-1">Выпала категория!</p>
+                <p id="transitionText" class="font-display font-black text-xl sm:text-2xl text-white mb-1.5">1. СТРЕЛЬБА</p>
+                <p class="text-xs text-amber-300 flex items-center justify-center gap-2 font-medium">
+                    <span class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                    Автоматически загружаем колесо заданий...
+                </p>
+            </div>
+
+            <!-- Нижняя панель с кнопкой вращения и переключателем исключения -->
+            <div class="w-full max-w-xl mt-6 flex flex-col gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <button id="mainSpinBtn" onclick="spinWheel(false)"
+                        class="sm:col-span-8 py-4 px-6 rounded-2xl font-display font-black text-base sm:text-lg tracking-wide uppercase text-zinc-950 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:from-amber-300 hover:to-orange-400 shadow-lg shadow-amber-500/25 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
+                        Крутить категорию
+                    </button>
+                    <button id="turboSpinBtn" onclick="spinWheel(true)" title="Мгновенный прокрут за 0.4 сек (Shift + Пробел)"
+                        class="sm:col-span-4 py-4 px-4 rounded-2xl font-display font-black text-sm sm:text-base tracking-wide uppercase text-amber-300 bg-slate-900 hover:bg-slate-800 border-2 border-amber-500/50 hover:border-amber-400 shadow-lg shadow-amber-500/10 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5">
+                        <span>⚡ Быстрый крут</span>
+                    </button>
+                </div>
+
+                <!-- Переключатель «Убирать выпавшие задания» -->
+                <label class="flex items-center justify-between p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-slate-700 cursor-pointer transition select-none">
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-base">🎯</span>
+                        <div>
+                            <div class="text-xs sm:text-sm font-bold text-slate-200">Убирать выпавшие задания</div>
+                            <div class="text-[11px] text-slate-400">Чтобы задания не повторялись в течение матча</div>
+                        </div>
+                    </div>
+                    <input type="checkbox" id="excludePlayedToggle" checked onchange="onExcludeToggleChange()"
+                        class="w-5 h-5 rounded accent-amber-500 cursor-pointer">
+                </label>
+            </div>
+        </div>
+
+        <!-- Правая колонка: Текущие сектора и история -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+            
+            <!-- Карточка со списком секторов текущего колеса -->
+            <div class="bg-slate-900/85 border border-slate-800 rounded-3xl p-5 shadow-xl backdrop-blur-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 id="listHeaderTitle" class="font-bold text-base text-white">7 категорий челленджей</h3>
+                        <p id="listHeaderSubtitle" class="text-xs text-slate-400 mt-0.5">Сделай первый прокрут, чтобы определить категорию</p>
+                    </div>
+                    <span id="itemsCountBadge" class="px-2.5 py-1 rounded-lg bg-slate-800 text-amber-400 text-xs font-extrabold">
+                        7 секторов
+                    </span>
+                </div>
+
+                <!-- Список секторов -->
+                <div id="currentWheelItemsList" class="space-y-2 max-h-[350px] overflow-y-auto pr-1">
+                    <!-- Заполняется через JS -->
+                </div>
+            </div>
+
+            <!-- История выпавших заданий за сессию -->
+            <div class="bg-slate-900/85 border border-slate-800 rounded-3xl p-5 shadow-xl backdrop-blur-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <h3 class="font-bold text-sm text-slate-200 uppercase tracking-wider">История матча</h3>
+                    </div>
+                    <button onclick="clearHistory()" class="text-xs text-slate-500 hover:text-slate-300 transition">
+                        Очистить
+                    </button>
+                </div>
+                
+                <div id="historyList" class="space-y-2 max-h-[210px] overflow-y-auto pr-1">
+                    <div class="text-center py-6 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">
+                        Пока ничего не выпало. Крути колесо!
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Модальное окно результата выпавшего задания -->
+    <div id="resultModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+        <div class="bg-[#111520] border-2 border-slate-700 cs2-hud-frame rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative animate-pop-in">
+            
+            <!-- Верхняя строка: категория + спец. бейдж при наличии -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <span id="modalCatBadge" class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider">
+                    КАТЕГОРИЯ
+                </span>
+                <span id="modalSpecialBadge" class="hidden px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                    ⚡ Особое событие
+                </span>
+            </div>
+
+            <!-- Карточка с полным текстом задания и тематической иконкой CS2 -->
+            <div class="my-5 p-5 sm:p-6 rounded-2xl bg-[#090c12] border border-slate-800 shadow-inner relative overflow-hidden">
+                <div class="flex items-center gap-4 sm:gap-5">
+                    <!-- Тактический бокс с динамической SVG иконкой CS2 -->
+                    <div id="modalTaskIconBox" class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-slate-900/95 border-2 border-slate-700/90 flex items-center justify-center shrink-0 shadow-[0_0_24px_rgba(0,0,0,0.75)] relative">
+                        <!-- Заполняется через JS -->
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] uppercase tracking-widest text-amber-400/90 font-extrabold mb-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                            <span>ДИРЕКТИВА РАУНДА</span>
+                        </div>
+                        <h4 id="modalTaskFullText" class="font-display font-extrabold text-base sm:text-xl text-white leading-snug">
+                            Полный текст задания
+                        </h4>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Кнопки действий -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6">
+                <button onclick="closeModalAndReset()"
+                    class="py-3.5 px-4 rounded-xl font-display font-bold text-xs sm:text-sm bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-zinc-950 shadow-lg shadow-amber-500/20 transition active:scale-95">
+                    В начало (выбор категории)
+                </button>
+                <button onclick="closeModalAndSpinSame()"
+                    class="py-3.5 px-4 rounded-xl font-bold text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition active:scale-95">
+                    Крутить эту же категорию
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно шпаргалки по всем 7 категориям -->
+    <div id="cheatSheetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+        <div class="bg-[#111520] border border-slate-700 rounded-3xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl animate-pop-in">
+            <div class="p-5 sm:p-6 border-b border-slate-800 flex items-center justify-between">
+                <div>
+                    <h3 class="font-display font-black text-lg sm:text-xl text-white">📋 Шпаргалка по всем категориям</h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Все 49 актуальных заданий и событий в одном месте (можно выбрать категорию вручную)</p>
+                </div>
+                <button onclick="closeCheatSheet()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Вкладки категорий -->
+            <div id="cheatSheetTabs" class="px-5 pt-3 pb-2 border-b border-slate-800 flex gap-2 overflow-x-auto">
+                <!-- Заполняется через JS -->
+            </div>
+
+            <!-- Содержимое выбранной вкладки -->
+            <div id="cheatSheetContent" class="p-5 sm:p-6 overflow-y-auto space-y-2.5 flex-grow">
+                <!-- Заполняется через JS -->
+            </div>
+
+            <div class="p-4 border-t border-slate-800 flex justify-between items-center bg-[#0d1017] rounded-b-3xl">
+                <button id="cheatSheetSelectCatBtn" onclick="selectCategoryFromCheatSheet()"
+                    class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs sm:text-sm transition">
+                    Открыть колесо этой категории
+                </button>
+                <button onclick="closeCheatSheet()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs sm:text-sm transition">
+                    Закрыть
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ГЕНЕРАТОР ТЕМАТИЧЕСКИХ SVG-ИКОНОК В СТИЛЕ CS2 PANORAMA HUD
+         */
+        function getCS2TaskIconSVG(iconKey, accentColor = '#F59E0B', sizeClass = 'w-14 h-14') {
+            const redSlash = `
+                <line x1="10" y1="54" x2="54" y2="10" stroke="#090C12" stroke-width="8" stroke-linecap="round"/>
+                <line x1="10" y1="54" x2="54" y2="10" stroke="#EF4444" stroke-width="4.5" stroke-linecap="round"/>
+            `;
+            const keycapBase = (label, crossed = false, badge = '') => `
+                <rect x="10" y="12" width="44" height="42" rx="8" fill="#1E293B" stroke="${accentColor}" stroke-width="2.5"/>
+                <rect x="14" y="15" width="36" height="33" rx="5" fill="#0F172A"/>
+                <text x="32" y="37" text-anchor="middle" fill="#F8FAFC" font-family="Montserrat, sans-serif" font-weight="900" font-size="${label.length > 3 ? '12' : '18'}">${label}</text>
+                ${badge}
+                ${crossed ? redSlash : ''}
+            `;
+
+            const icons = {
+                // Перечёркнутая граната / флешка
+                no_grenade: `
+                    <rect x="27" y="9" width="10" height="6" rx="2" fill="#94A3B8"/>
+                    <path d="M37 12 C43 12, 45 18, 43 24" stroke="#94A3B8" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                    <rect x="21" y="16" width="22" height="36" rx="9" fill="#334155" stroke="#E2E8F0" stroke-width="2.2"/>
+                    <line x1="21" y1="25" x2="43" y2="25" stroke="${accentColor}" stroke-width="3"/>
+                    <line x1="21" y1="43" x2="43" y2="43" stroke="${accentColor}" stroke-width="3"/>
+                    ${redSlash}
+                `,
+                // Только 1 вид гранат
+                one_grenade: `
+                    <rect x="27" y="10" width="10" height="6" rx="2" fill="#94A3B8"/>
+                    <path d="M37 13 C43 13, 45 19, 43 25" stroke="#94A3B8" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                    <rect x="21" y="17" width="22" height="35" rx="9" fill="#1E293B" stroke="${accentColor}" stroke-width="2.5"/>
+                    <circle cx="46" cy="46" r="10" fill="${accentColor}"/>
+                    <text x="46" y="50" text-anchor="middle" fill="#090C12" font-family="Montserrat, sans-serif" font-weight="900" font-size="12">1</text>
+                `,
+                // Перечёркнутый бронежилет (Кевлар)
+                no_armor: `
+                    <path d="M20 14 L26 14 L28 20 L36 20 L38 14 L44 14 L50 24 L46 31 L43 29 L43 50 L21 50 L21 29 L18 31 L14 24 Z" fill="#1E293B" stroke="#93C5FD" stroke-width="2.3" stroke-linejoin="round"/>
+                    <path d="M26 26 L38 26 M26 34 L38 34 M26 42 L38 42" stroke="#60A5FA" stroke-width="2" stroke-linecap="round"/>
+                    ${redSlash}
+                `,
+                // Перечёркнутый прицел AWP / зум
+                no_scope: `
+                    <circle cx="32" cy="32" r="20" fill="#0F172A" stroke="#E2E8F0" stroke-width="2.5"/>
+                    <circle cx="32" cy="32" r="12" fill="none" stroke="${accentColor}" stroke-width="1.5" stroke-dasharray="3 3"/>
+                    <line x1="8" y1="32" x2="56" y2="32" stroke="#E2E8F0" stroke-width="1.8"/>
+                    <line x1="32" y1="8" x2="32" y2="56" stroke="#E2E8F0" stroke-width="1.8"/>
+                    <circle cx="32" cy="32" r="2.5" fill="#EF4444"/>
+                    ${redSlash}
+                `,
+                // Перечёркнутая обойма / перезарядка
+                no_reload: `
+                    <path d="M24 12 L40 12 L42 32 L38 52 L22 50 L25 32 Z" fill="#1E293B" stroke="#E2E8F0" stroke-width="2.2" stroke-linejoin="round"/>
+                    <path d="M46 22 A14 14 0 1 1 36 14" fill="none" stroke="${accentColor}" stroke-width="2.5" stroke-linecap="round"/>
+                    <polygon points="36,10 36,18 42,14" fill="${accentColor}"/>
+                    ${redSlash}
+                `,
+                // Только 10 патронов
+                bullets_10: `
+                    <g fill="${accentColor}" stroke="#090C12" stroke-width="1">
+                        <rect x="14" y="20" width="5" height="24" rx="1"/>
+                        <path d="M14 20 L16.5 13 L19 20 Z"/>
+                        <rect x="22" y="20" width="5" height="24" rx="1"/>
+                        <path d="M22 20 L24.5 13 L27 20 Z"/>
+                        <rect x="30" y="20" width="5" height="24" rx="1"/>
+                        <path d="M30 20 L32.5 13 L35 20 Z"/>
+                    </g>
+                    <rect x="33" y="34" width="22" height="17" rx="5" fill="#EF4444" stroke="#090C12" stroke-width="1.5"/>
+                    <text x="44" y="46" text-anchor="middle" fill="#FFFFFF" font-family="Montserrat, sans-serif" font-weight="900" font-size="11">10</text>
+                `,
+                // Перечёркнутый звук / микрофон
+                no_sound: `
+                    <polygon points="14,25 23,25 34,15 34,49 23,39 14,39" fill="#334155" stroke="#E2E8F0" stroke-width="2.2" stroke-linejoin="round"/>
+                    <path d="M40 24 C44 28, 44 36, 40 40" fill="none" stroke="${accentColor}" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M45 19 C51 26, 51 38, 45 45" fill="none" stroke="${accentColor}" stroke-width="2.5" stroke-linecap="round"/>
+                    ${redSlash}
+                `,
+                // Шёпот
+                whisper: `
+                    <polygon points="14,25 23,25 34,15 34,49 23,39 14,39" fill="#1E293B" stroke="${accentColor}" stroke-width="2.2" stroke-linejoin="round"/>
+                    <path d="M41 27 C43 30, 43 34, 41 37" fill="none" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"/>
+                    <text x="48" y="23" fill="${accentColor}" font-family="Montserrat, sans-serif" font-weight="900" font-size="11">zZ</text>
+                `,
+                // Клавиши клавиатуры
+                no_w: keycapBase('W', true),
+                no_d: keycapBase('D', true),
+                no_shift: keycapBase('SHIFT', true),
+                only_shift: keycapBase('SHIFT', false, `<circle cx="48" cy="16" r="7" fill="#10B981"/><path d="M45 16 L47 18 L51 14" stroke="#090C12" stroke-width="2" fill="none"/>`),
+                no_crouch: keycapBase('CTRL', true),
+                crouch_tiger: keycapBase('CTRL', false, `<circle cx="48" cy="16" r="7" fill="#10B981"/><path d="M45 16 L47 18 L51 14" stroke="#090C12" stroke-width="2" fill="none"/>`),
+                no_jump: keycapBase('SPACE', true),
+                ban_key: keycapBase('KEY', true),
+                // Без HUD (cl_drawhud 0)
+                no_hud: `
+                    <rect x="10" y="14" width="44" height="36" rx="6" fill="#0F172A" stroke="#94A3B8" stroke-width="2"/>
+                    <circle cx="20" cy="24" r="5" fill="none" stroke="#38BDF8" stroke-width="1.8"/>
+                    <rect x="16" y="41" width="12" height="4" rx="1" fill="#10B981"/>
+                    <rect x="36" y="41" width="12" height="4" rx="1" fill="${accentColor}"/>
+                    <path d="M32 27 L32 37 M27 32 L37 32" stroke="#E2E8F0" stroke-width="1.8"/>
+                    ${redSlash}
+                `,
+                // Мышь: Сенса x2 / Инверсия / Смена рук
+                sens_x2: `
+                    <rect x="20" y="12" width="24" height="40" rx="12" fill="#1E293B" stroke="#E2E8F0" stroke-width="2.2"/>
+                    <line x1="32" y1="12" x2="32" y2="27" stroke="#94A3B8" stroke-width="2"/>
+                    <rect x="30" y="17" width="4" height="7" rx="2" fill="${accentColor}"/>
+                    <rect x="34" y="34" width="22" height="16" rx="5" fill="${accentColor}"/>
+                    <text x="45" y="46" text-anchor="middle" fill="#090C12" font-family="Montserrat, sans-serif" font-weight="900" font-size="11">2X</text>
+                `,
+                invert_mouse: `
+                    <rect x="21" y="12" width="22" height="40" rx="11" fill="#1E293B" stroke="#E2E8F0" stroke-width="2.2"/>
+                    <path d="M12 22 L12 42 M8 26 L12 21 L16 26 M8 38 L12 43 L16 38" stroke="#EF4444" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M52 22 L52 42 M48 26 L52 21 L56 26 M48 38 L52 43 L56 38" stroke="${accentColor}" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                `,
+                swap_hands: `
+                    <path d="M14 24 L46 24 M39 17 L47 24 L39 31" stroke="#38BDF8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M50 40 L18 40 M25 33 L17 40 L25 47" stroke="${accentColor}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                `,
+                // Оружие / Дроп / Закуп
+                weapon_drop: `
+                    <path d="M10 34 L22 34 L26 29 L42 29 L45 32 L54 32 L54 35 L43 35 L39 39 L34 39 L32 45 L28 45 L30 37 L22 37 L16 44 L11 44 L14 36 L10 36 Z" fill="#E2E8F0"/>
+                    <path d="M32 11 L32 23 M26 18 L32 24 L38 18" stroke="${accentColor}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                `,
+                // Передвижение / Радар / Позиция
+                radar_move: `
+                    <circle cx="32" cy="32" r="21" fill="#0F172A" stroke="${accentColor}" stroke-width="2.2"/>
+                    <circle cx="32" cy="32" r="12" fill="none" stroke="#334155" stroke-width="1.5"/>
+                    <path d="M32 32 L47 17" stroke="${accentColor}" stroke-width="2.5" stroke-linecap="round"/>
+                    <circle cx="24" cy="25" r="3" fill="#38BDF8"/>
+                    <circle cx="40" cy="39" r="3" fill="#EF4444"/>
+                `,
+                // Тиммейт / Кооп
+                duo_coop: `
+                    <circle cx="23" cy="23" r="6" fill="#38BDF8"/>
+                    <path d="M13 44 C13 35, 33 35, 33 44" fill="#38BDF8"/>
+                    <circle cx="41" cy="23" r="6" fill="${accentColor}"/>
+                    <path d="M31 44 C31 35, 51 35, 51 44" fill="${accentColor}"/>
+                `,
+                // Секретное задание / C4
+                secret_c4: `
+                    <rect x="15" y="16" width="34" height="32" rx="5" fill="#1E293B" stroke="${accentColor}" stroke-width="2.2"/>
+                    <rect x="21" y="21" width="22" height="10" rx="2" fill="#090C12" stroke="#475569" stroke-width="1.2"/>
+                    <text x="32" y="29" text-anchor="middle" fill="#EF4444" font-family="monospace" font-weight="900" font-size="9">7355608</text>
+                    <circle cx="23" cy="40" r="2.5" fill="#94A3B8"/>
+                    <circle cx="32" cy="40" r="2.5" fill="#EF4444"/>
+                    <circle cx="41" cy="40" r="2.5" fill="#94A3B8"/>
+                `,
+                // Особые события (Череп / Молния / Щит)
+                special_event: `
+                    <polygon points="35,9 17,34 31,34 27,55 47,29 33,29" fill="${accentColor}" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
+                `
+            };
+
+            const inner = icons[iconKey] || icons.special_event;
+            return `<svg viewBox="0 0 64 64" class="${sizeClass}" fill="none" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+        }
+
+        /**
+         * ТОЧНАЯ БАЗА КАТЕГОРИЙ И ЗАДАНИЙ ПОЛЬЗОВАТЕЛЯ ДЛЯ CS2 (С ПРИВЯЗКОЙ К ИКОНКАМ)
+         */
+        const CATEGORIES = [
+            {
+                id: 'shooting',
+                wheelLabel: '1. Стрельба',
+                subtitle: 'Лёгкие и средние',
+                fullTitle: 'Ограничения на стрельбу',
+                icon: '🎯',
+                color: '#FF6B00',      // Оранжевый
+                darkColor: '#7C2D12',
+                glow: 'rgba(255, 107, 0, 0.55)',
+                badgeBg: 'bg-orange-500/20 text-orange-300 border border-orange-500/40',
+                specialNote: null,
+                tasks: [
+                    { short: 'Макс. 10 патронов', iconKey: 'bullets_10', full: 'Можно использовать только 10 патронов за раунд.' },
+                    { short: 'Без перезарядки', iconKey: 'no_reload', full: 'Нельзя перезаряжаться до конца раунда.' },
+                    { short: 'AWP без прицела', iconKey: 'no_scope', full: 'Нельзя использовать прицел AWP.' },
+                    { short: 'Только с приседа', iconKey: 'crouch_tiger', full: 'Можно стрелять только с приседания.' },
+                    { short: 'Оружие от друга', iconKey: 'weapon_drop', full: 'Друг выбирает тебе оружие.' },
+                    { short: 'Первое подобранное', iconKey: 'weapon_drop', full: 'В этом раунде играешь с оружием, которое подберёшь первым.' }
+                ]
+            },
+            {
+                id: 'movement',
+                wheelLabel: '2. Передвижение',
+                subtitle: 'Средние',
+                fullTitle: 'Ограничения на передвижение',
+                icon: '🏃',
+                color: '#00D2FF',      // Неоново-голубой
+                darkColor: '#0C4A6E',
+                glow: 'rgba(0, 210, 255, 0.55)',
+                badgeBg: 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40',
+                specialNote: null,
+                tasks: [
+                    { short: 'Только на Shift', iconKey: 'only_shift', full: 'Нельзя бегать — только ходить с Shift.' },
+                    { short: 'Без приседаний', iconKey: 'no_crouch', full: 'Нельзя приседать.' },
+                    { short: 'Без Shift', iconKey: 'no_shift', full: 'Нельзя использовать Shift.' },
+                    { short: 'Рядом с тиммейтом', iconKey: 'duo_coop', full: 'Нельзя отходить от тиммейта дальше чем на несколько метров.' },
+                    { short: 'Без зданий', iconKey: 'radar_move', full: 'Нельзя заходить в здания.' },
+                    { short: 'Смена позиции (килл)', iconKey: 'radar_move', full: 'Каждый раз после убийства нужно сменить позицию.' },
+                    { short: 'Смена позиции (выстрел)', iconKey: 'radar_move', full: 'После каждого выстрела нужно менять позицию.' },
+                    { short: 'Без прыжков', iconKey: 'no_jump', full: 'Нельзя прыгать.' },
+                    { short: 'Крадущийся тигр', iconKey: 'crouch_tiger', full: 'Крадущийся тигр — весь раунд можно передвигаться только на присядках (Ctrl).' }
+                ]
+            },
+            {
+                id: 'psychology',
+                wheelLabel: '3. Психология',
+                subtitle: 'Угарные',
+                fullTitle: 'Психологические задания',
+                icon: '🧠',
+                color: '#A855F7',      // Фиолетовый
+                darkColor: '#581C87',
+                glow: 'rgba(168, 85, 247, 0.55)',
+                badgeBg: 'bg-purple-500/20 text-purple-300 border border-purple-500/40',
+                specialNote: null,
+                tasks: [
+                    { short: 'Режим тишины', iconKey: 'no_sound', full: 'Нельзя разговаривать до следующей смерти.' },
+                    { short: 'Только шёпот', iconKey: 'whisper', full: 'Разговаривай весь раунд шёпотом.' },
+                    { short: 'Без слова «нет»', iconKey: 'no_sound', full: 'Нельзя говорить слово «нет».' }
+                ]
+            },
+            {
+                id: 'duo',
+                wheelLabel: '4. Для двоих',
+                subtitle: 'Для взаимодействия',
+                fullTitle: 'Задания для двоих',
+                icon: '🤝',
+                color: '#10B981',      // Изумрудный
+                darkColor: '#064E3B',
+                glow: 'rgba(16, 185, 129, 0.55)',
+                badgeBg: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40',
+                specialNote: null,
+                tasks: [
+                    { short: 'Друг даёт оружие', iconKey: 'weapon_drop', full: 'Друг выбирает тебе оружие.' },
+                    { short: 'Друг — командир', iconKey: 'duo_coop', full: 'Друг становится твоим командиром.' },
+                    { short: 'Закуп с разрешения', iconKey: 'weapon_drop', full: 'Ты не можешь покупать оружие без разрешения друга.' },
+                    { short: 'Бан одной клавиши', iconKey: 'ban_key', full: 'Друг запрещает тебе использовать одну клавишу на раунд.' },
+                    { short: 'Маршрут от друга', iconKey: 'radar_move', full: 'Друг выбирает, куда ты пойдёшь в начале раунда.' },
+                    { short: 'Штраф за смерть', iconKey: 'duo_coop', full: 'Если ты умираешь, друг получает право придумать тебе новое ограничение.' }
+                ]
+            },
+            {
+                id: 'crazy',
+                wheelLabel: '5. Безумные',
+                subtitle: 'Жёсткие',
+                fullTitle: 'Максимально безумные задания',
+                icon: '🔥',
+                color: '#EF4444',      // Красный
+                darkColor: '#7F1D1D',
+                glow: 'rgba(239, 68, 68, 0.6)',
+                badgeBg: 'bg-red-500/20 text-red-300 border border-red-500/40',
+                specialNote: null,
+                tasks: [
+                    { short: 'Без брони', iconKey: 'no_armor', full: 'Этот раунд без брони (если уже купил — выкинь или не используй, а в начале раунда не покупай).' },
+                    { short: 'Без гранат', iconKey: 'no_grenade', full: 'Этот раунд без гранат.' },
+                    { short: 'Без прицела', iconKey: 'no_scope', full: 'Нельзя пользоваться прицелом.' },
+                    { short: 'Сенса x2', iconKey: 'sens_x2', full: 'Этот раунд играешь с настройками чувствительности мыши, увеличенными вдвое.' },
+                    { short: 'Без перезарядки', iconKey: 'no_reload', full: 'В этом раунде нельзя перезаряжаться.' },
+                    { short: 'Без брони (вместо аптечек)', iconKey: 'no_armor', full: 'Нельзя покупать броню (в CS2 нет аптечек — вместо этого играешь без брони).' },
+                    { short: 'Только 1 граната', iconKey: 'one_grenade', full: 'Можно купить только один вид гранаты.' },
+                    { short: 'Без звука игры', iconKey: 'no_sound', full: 'Этот раунд играешь без звука игры.' },
+                    { short: 'Без клавиши W', iconKey: 'no_w', full: 'Нельзя пользоваться клавишей W.' },
+                    { short: 'Без клавиши D', iconKey: 'no_d', full: 'Нельзя пользоваться клавишей D.' },
+                    { short: 'Инверсия мыши', iconKey: 'invert_mouse', full: 'Инверсия мыши — на один раунд включаешь инверсию оси Y в настройках управления.' },
+                    { short: 'Смена рук', iconKey: 'swap_hands', full: 'Смена рук на клавиатуре — левую руку кладёшь на мышку, а правой пытаешься нажимать WASD.' },
+                    { short: 'Без HUD (cl_drawhud 0)', iconKey: 'no_hud', full: 'Без интерфейса (cl_drawhud 0) — играешь раунд полностью без прицела, мини-карты, счётчика патронов и HP.' }
+                ]
+            },
+            {
+                id: 'secret',
+                wheelLabel: '6. Секретные',
+                subtitle: 'Друг знает заранее',
+                fullTitle: 'Секретные задания',
+                icon: '🤫',
+                color: '#F59E0B',      // Янтарный
+                darkColor: '#78350F',
+                glow: 'rgba(245, 158, 11, 0.6)',
+                badgeBg: 'bg-amber-500/20 text-amber-300 border border-amber-500/40',
+                specialNote: '🤫 Друг знает заранее, ты — после раунда',
+                tasks: [
+                    { short: 'Уведи на другой плент', iconKey: 'secret_c4', full: 'Попробуй заставить друга пойти на другую точку.' },
+                    { short: 'Актёр: лагает пинг', iconKey: 'secret_c4', full: 'Сделай вид, что ты играешь с огромным пингом.' },
+                    { short: 'Выпроси похвалу', iconKey: 'secret_c4', full: 'Попробуй заставить друга похвалить твою игру.' },
+                    { short: 'Слив по плану', iconKey: 'secret_c4', full: 'Убедительно объясни другу, почему проигрыш — это часть твоего плана.' }
+                ]
+            },
+            {
+                id: 'special',
+                wheelLabel: '7. Особые сектора',
+                subtitle: 'События в игре',
+                fullTitle: 'Особые сектора колеса',
+                icon: '⚡',
+                color: '#EC4899',      // Розовый / Неон
+                darkColor: '#831843',
+                glow: 'rgba(236, 72, 153, 0.65)',
+                badgeBg: 'bg-pink-500/20 text-pink-300 border border-pink-500/40',
+                specialNote: '⚡ Событие, меняющее ход игры',
+                tasks: [
+                    { short: 'ХАОС', iconKey: 'special_event', full: 'ХАОС — друг придумывает тебе задание.' },
+                    { short: 'ДВОЙНОЙ УДАР', iconKey: 'special_event', full: 'ДВОЙНОЙ УДАР — крутишь колесо ещё два раза.' },
+                    { short: 'МЕСТЬ', iconKey: 'swap_hands', full: 'МЕСТЬ — друг получает твоё ограничение.' },
+                    { short: 'РОКИРОВКА', iconKey: 'swap_hands', full: 'РОКИРОВКА — меняетесь предыдущими заданиями.' },
+                    { short: 'СПАСЕНИЕ', iconKey: 'special_event', full: 'СПАСЕНИЕ — пропускаешь следующее вращение.' },
+                    { short: 'СМЕРТНЫЙ ПРИГОВОР', iconKey: 'special_event', full: 'СМЕРТНЫЙ ПРИГОВОР — следующее задание действует до конца матча.' },
+                    { short: 'РУССКАЯ РУЛЕТКА', iconKey: 'special_event', full: 'РУССКАЯ РУЛЕТКА — друг крутит колесо фортуны еще 1 раз.' },
+                    { short: 'ПОДАРОК ВРАГУ', iconKey: 'weapon_drop', full: 'ПОДАРОК ВРАГУ — в начале раунда ты обязан купить самую дорогую винтовку, добежать до центра карты и выкинуть её противникам.' }
+                ]
+            }
+        ];
+
+        // Состояние игры
+        let currentStage = 'categories'; // 'categories' | 'tasks'
+        let selectedCategory = null;
+        let excludedTasksMap = {};       // { categoryId: Set([fullText, ...]) }
+        let currentRotation = 0;
+        let isSpinning = false;
+        let soundEnabled = true;
+        let audioCtx = null;
+        let lastTickIndex = -1;
+        let historyLog = [];
+        let activeCheatSheetCatId = CATEGORIES[0].id;
+
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Инициализация множества исключённых заданий
+        CATEGORIES.forEach(c => {
+            excludedTasksMap[c.id] = new Set();
+        });
+
+        // Web Audio API для звуковых эффектов
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTickSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(580, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(160, audioCtx.currentTime + 0.032);
+
+                gain.gain.setValueAtTime(0.16, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.032);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.035);
+
+                const pointer = document.getElementById('pointerSvg');
+                pointer.style.transform = 'rotate(-16deg)';
+                setTimeout(() => {
+                    pointer.style.transform = 'rotate(0deg)';
+                }, 45);
+            } catch (e) {}
+        }
+
+        function playWinSound(isSpecial = false) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const notes = isSpecial ? [440, 554.37, 659.25, 880, 1108.73] : [440, 554.37, 659.25, 880];
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    const startTime = audioCtx.currentTime + idx * 0.08;
+                    osc.frequency.setValueAtTime(freq, startTime);
+
+                    gain.gain.setValueAtTime(0.18, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.32);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(startTime);
+                    osc.stop(startTime + 0.34);
+                });
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundOnIcon').classList.toggle('hidden', !soundEnabled);
+            document.getElementById('soundOffIcon').classList.toggle('hidden', soundEnabled);
+        }
+
+        // Запуск конфетти
+        function fireConfetti(colorHex) {
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 65,
+                    spread: 70,
+                    origin: { y: 0.6 },
+                    colors: [colorHex, '#F59E0B', '#FFFFFF']
+                });
+            }
+        }
+
+        // Адаптивный ресайз Canvas
+        function resizeCanvas() {
+            const wrapper = document.getElementById('wheelWrapper');
+            const size = wrapper.clientWidth;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawWheel();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // Получение доступных заданий для категории с учётом переключателя исключений
+        function getAvailableTasksForCategory(category) {
+            const excludeEnabled = document.getElementById('excludePlayedToggle').checked;
+            if (!excludeEnabled) return [...category.tasks];
+
+            const excludedSet = excludedTasksMap[category.id];
+            const remaining = category.tasks.filter(t => !excludedSet.has(t.full));
+            // Если все задания в категории уже выпали — автоматически сбрасываем пул этой категории
+            if (remaining.length === 0) {
+                excludedSet.clear();
+                return [...category.tasks];
+            }
+            return remaining;
+        }
+
+        // Формирование секторов для текущего этапа
+        function getSegments() {
+            if (currentStage === 'categories') {
+                return CATEGORIES.map(cat => ({
+                    label: cat.wheelLabel,
+                    sublabel: cat.subtitle,
+                    color: cat.color,
+                    data: cat
+                }));
+            } else {
+                const tasks = getAvailableTasksForCategory(selectedCategory);
+                const palette = [
+                    selectedCategory.color,
+                    '#161b26',
+                    selectedCategory.darkColor,
+                    '#1f2636'
+                ];
+                return tasks.map((task, idx) => ({
+                    label: task.short,
+                    color: palette[idx % palette.length],
+                    data: task
+                }));
+            }
+        }
+
+        // Отрисовка колеса
+        function drawWheel() {
+            const wrapper = document.getElementById('wheelWrapper');
+            const size = wrapper.clientWidth;
+            const center = size / 2;
+            const radius = center - 8;
+
+            ctx.clearRect(0, 0, size, size);
+
+            const segments = getSegments();
+            const numSegments = segments.length;
+            if (numSegments === 0) return;
+
+            const arc = (2 * Math.PI) / numSegments;
+
+            ctx.save();
+            ctx.translate(center, center);
+            ctx.rotate(currentRotation);
+
+            for (let i = 0; i < numSegments; i++) {
+                const angle = i * arc;
+                const seg = segments[i];
+
+                // Отрисовка сектора
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, radius, angle, angle + arc);
+                ctx.closePath();
+
+                ctx.fillStyle = seg.color;
+                ctx.fill();
+
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = 'rgba(11, 13, 18, 0.85)';
+                ctx.stroke();
+
+                // Текст внутри сектора
+                ctx.save();
+                ctx.rotate(angle + arc / 2);
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#FFFFFF';
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+                ctx.shadowBlur = 4;
+
+                if (currentStage === 'categories') {
+                    const mainFontSize = Math.max(11, size * 0.032);
+                    ctx.font = `900 ${mainFontSize}px Montserrat, sans-serif`;
+                    ctx.fillText(seg.label, radius - 18, -6);
+
+                    const subFontSize = Math.max(9, size * 0.021);
+                    ctx.font = `600 ${subFontSize}px Inter, sans-serif`;
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                    ctx.fillText(seg.sublabel, radius - 18, 10);
+                } else {
+                    const fontSize = Math.max(10, size * 0.026);
+                    ctx.font = `700 ${fontSize}px Inter, sans-serif`;
+                    const maxTextWidth = radius - 64;
+                    let text = seg.label;
+                    while (ctx.measureText(text).width > maxTextWidth && text.length > 5) {
+                        text = text.slice(0, -2) + '…';
+                    }
+                    ctx.fillText(text, radius - 18, 0);
+                }
+
+                ctx.restore();
+            }
+
+            ctx.restore();
+
+            // Декоративное кольцо в центре
+            ctx.beginPath();
+            ctx.arc(center, center, size * 0.135, 0, 2 * Math.PI);
+            ctx.fillStyle = 'rgba(11, 13, 18, 0.55)';
+            ctx.fill();
+        }
+
+        // Вычисление индекса сектора под верхней стрелкой (-90 deg)
+        function getWinningIndex(rotation, numSegments) {
+            const arc = (2 * Math.PI) / numSegments;
+            const normalizedRotation = ((rotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+            const pointerAngle = (1.5 * Math.PI - normalizedRotation + 2 * Math.PI) % (2 * Math.PI);
+            return Math.floor(pointerAngle / arc) % numSegments;
+        }
+        // Вращение колеса (обычное или быстрый турбо-прокрут за 0.4 сек)
+        function spinWheel(isFast = false) {
+            if (isSpinning) return;
+            const segments = getSegments();
+            if (segments.length === 0) return;
+
+            initAudio();
+            isSpinning = true;
+            setControlsDisabled(true);
+            document.getElementById('transitionBanner').classList.add('hidden');
+
+            const extraSpins = isFast ? (2 + Math.floor(Math.random() * 2)) : (5 + Math.floor(Math.random() * 4));
+            const randomOffset = Math.random() * 2 * Math.PI;
+            const totalTargetRotation = currentRotation + extraSpins * 2 * Math.PI + randomOffset;
+
+            const startRotation = currentRotation;
+            const distance = totalTargetRotation - startRotation;
+            const duration = isFast ? 400 : (4000 + Math.random() * 700);
+            const startTime = performance.now();
+
+            function animate(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const ease = 1 - Math.pow(1 - progress, 4);
+                currentRotation = startRotation + distance * ease;
+
+                const currentIdx = getWinningIndex(currentRotation, segments.length);
+                if (currentIdx !== lastTickIndex) {
+                    playTickSound();
+                    lastTickIndex = currentIdx;
+                }
+
+                drawWheel();
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    isSpinning = false;
+                    const winIdx = getWinningIndex(currentRotation, segments.length);
+                    handleSpinResult(segments[winIdx], isFast);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Обработка результата остановки
+        function handleSpinResult(winningSegment, isFast = false) {
+            if (currentStage === 'categories') {
+                // Этап 1 завершён -> выбрана категория
+                selectedCategory = winningSegment.data;
+                playWinSound(selectedCategory.id === 'special');
+
+                const wrapper = document.getElementById('wheelWrapper');
+                wrapper.style.setProperty('--glow-color', selectedCategory.glow);
+
+                const banner = document.getElementById('transitionBanner');
+                const transitionText = document.getElementById('transitionText');
+                transitionText.textContent = `${selectedCategory.icon} ${selectedCategory.fullTitle.toUpperCase()}`;
+                transitionText.style.color = selectedCategory.color;
+                banner.classList.remove('hidden');
+
+                // Автоматический переход на Этап 2 (ускоренный при быстром прокруте)
+                const transitionDelay = isFast ? 650 : 1500;
+                setTimeout(() => {
+                    switchToTasksStage(selectedCategory);
+                }, transitionDelay);
+
+            } else {
+                // Этап 2 завершён -> выпало задание
+                const task = winningSegment.data;
+                const isSpecialOrSecret = Boolean(selectedCategory.specialNote);
+
+                playWinSound(isSpecialOrSecret);
+                fireConfetti(selectedCategory.color);
+
+                // Если включено исключение — помечаем задание как выпавшее
+                if (document.getElementById('excludePlayedToggle').checked) {
+                    excludedTasksMap[selectedCategory.id].add(task.full);
+                }
+
+                addToHistory(selectedCategory, task);
+                showResultModal(selectedCategory, task);
+                updateSideList();
+                drawWheel();
+                setControlsDisabled(false);
+            }
+        }
+
+        // Переключение на Этап 2: колесо заданий выбранной категории
+        function switchToTasksStage(category) {
+            currentStage = 'tasks';
+            selectedCategory = category;
+            currentRotation = 0;
+            lastTickIndex = -1;
+
+            const wrapper = document.getElementById('wheelWrapper');
+            wrapper.style.setProperty('--glow-color', category.glow);
+
+            document.getElementById('transitionBanner').classList.add('hidden');
+            document.getElementById('stageBadge').textContent = 'Этап 2 из 2';
+            document.getElementById('stageTitle').textContent = 'Колесо заданий';
+
+            const pill = document.getElementById('categoryPill');
+            pill.className = `flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide ${category.badgeBg}`;
+            pill.textContent = `${category.icon} ${category.fullTitle}`;
+            pill.classList.remove('hidden');
+
+            document.getElementById('centerSubtext').textContent = 'ЗАДАНИЕ';
+            document.getElementById('mainSpinBtn').textContent = 'Крутить задание';
+
+            updateSideList();
+            drawWheel();
+            setControlsDisabled(false);
+        }
+
+        // Возврат на Этап 1: выбор категории
+        function resetToCategories() {
+            if (isSpinning) return;
+            currentStage = 'categories';
+            selectedCategory = null;
+            currentRotation = 0;
+            lastTickIndex = -1;
+
+            const wrapper = document.getElementById('wheelWrapper');
+            wrapper.style.setProperty('--glow-color', 'rgba(245, 158, 11, 0.45)');
+
+            document.getElementById('transitionBanner').classList.add('hidden');
+            document.getElementById('stageBadge').textContent = 'Этап 1 из 2';
+            document.getElementById('stageTitle').textContent = 'Выбор категории';
+            document.getElementById('categoryPill').classList.add('hidden');
+
+            document.getElementById('centerSubtext').textContent = 'СТАРТ';
+            document.getElementById('mainSpinBtn').textContent = 'Крутить категорию';
+
+            updateSideList();
+            drawWheel();
+            setControlsDisabled(false);
+        }
+
+        // Обновление списка секторов справа
+        function updateSideList() {
+            const container = document.getElementById('currentWheelItemsList');
+            const title = document.getElementById('listHeaderTitle');
+            const subtitle = document.getElementById('listHeaderSubtitle');
+            const badge = document.getElementById('itemsCountBadge');
+
+            container.innerHTML = '';
+
+            if (currentStage === 'categories') {
+                title.textContent = '7 категорий челленджей';
+                subtitle.textContent = 'После остановки откроется колесо заданий категории';
+                badge.textContent = `${CATEGORIES.length} секторов`;
+
+                CATEGORIES.forEach(cat => {
+                    const excludedCount = excludedTasksMap[cat.id].size;
+                    const totalCount = cat.tasks.length;
+                    const item = document.createElement('div');
+                    item.onclick = () => { if (!isSpinning) switchToTasksStage(cat); };
+                    item.title = 'Нажми, чтобы сразу открыть колесо этой категории';
+                    item.className = 'p-3 rounded-2xl bg-[#0b0d12]/80 border border-slate-800 hover:border-slate-600 cursor-pointer transition flex items-center justify-between gap-3';
+                    item.innerHTML = `
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0" style="background-color: ${cat.darkColor}; border: 1px solid ${cat.color};">
+                                ${cat.icon}
+                            </span>
+                            <div class="min-w-0">
+                                <div class="font-bold text-sm text-white truncate">${cat.fullTitle}</div>
+                                <div class="text-[11px] text-slate-400">${cat.subtitle}</div>
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold px-2 py-1 rounded-lg bg-slate-900 text-slate-300 border border-slate-800 shrink-0">
+                            ${totalCount - excludedCount}/${totalCount}
+                        </span>
+                    `;
+                    container.appendChild(item);
+                });
+            } else {
+                const availableTasks = getAvailableTasksForCategory(selectedCategory);
+                const totalTasks = selectedCategory.tasks.length;
+
+                title.textContent = `${selectedCategory.icon} ${selectedCategory.fullTitle}`;
+                subtitle.textContent = selectedCategory.specialNote || `Категория: ${selectedCategory.subtitle}`;
+                badge.textContent = `${availableTasks.length} из ${totalTasks}`;
+
+                availableTasks.forEach((task, idx) => {
+                    const item = document.createElement('div');
+                    item.className = 'p-3 rounded-xl bg-[#0b0d12]/80 border border-slate-800/90 flex items-start gap-2.5';
+                    item.innerHTML = `
+                        <span class="w-5 h-5 rounded-md text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5 text-white" style="background-color: ${selectedCategory.darkColor}; border: 1px solid ${selectedCategory.color};">
+                            ${idx + 1}
+                        </span>
+                        <div class="text-xs sm:text-sm text-slate-200 leading-snug font-medium">
+                            ${task.full}
+                        </div>
+                    `;
+                    container.appendChild(item);
+                });
+            }
+        }
+
+        // Модальное окно результата
+        function showResultModal(category, task) {
+            const modal = document.getElementById('resultModal');
+            const catBadge = document.getElementById('modalCatBadge');
+            catBadge.className = `px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${category.badgeBg}`;
+            catBadge.textContent = `${category.icon} ${category.fullTitle}`;
+
+            const specialBadge = document.getElementById('modalSpecialBadge');
+            if (category.specialNote) {
+                specialBadge.textContent = category.specialNote;
+                specialBadge.classList.remove('hidden');
+            } else {
+                specialBadge.classList.add('hidden');
+            }
+
+            const iconBox = document.getElementById('modalTaskIconBox');
+            iconBox.style.borderColor = category.color;
+            iconBox.style.boxShadow = `0 0 22px ${category.glow}`;
+            iconBox.innerHTML = getCS2TaskIconSVG(task.iconKey, category.color, 'w-14 h-14 sm:w-16 sm:h-16');
+
+            document.getElementById('modalTaskFullText').textContent = task.full;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModalAndReset() {
+            const modal = document.getElementById('resultModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            resetToCategories();
+        }
+
+        function closeModalAndSpinSame() {
+            const modal = document.getElementById('resultModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Сброс всех исключённых заданий
+        function resetAllProgress() {
+            CATEGORIES.forEach(c => excludedTasksMap[c.id].clear());
+            updateSideList();
+            drawWheel();
+        }
+
+        function onExcludeToggleChange() {
+            updateSideList();
+            drawWheel();
+        }
+
+        // История матча
+        function addToHistory(category, task) {
+            historyLog.unshift({
+                category,
+                task,
+                time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+            });
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('historyList');
+            if (historyLog.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-6 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">
+                        Пока ничего не выпало. Крути колесо!
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = historyLog.map(entry => `
+                <div class="p-2.5 rounded-xl cs2-killfeed-item border border-slate-800 flex items-center gap-3" style="--item-color: ${entry.category.color};">
+                    <div class="w-9 h-9 rounded-lg bg-slate-950/90 border border-slate-800 flex items-center justify-center shrink-0">
+                        ${getCS2TaskIconSVG(entry.task.iconKey, entry.category.color, 'w-6 h-6')}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider" style="color: ${entry.category.color};">
+                                ${entry.category.wheelLabel}
+                            </span>
+                            <span class="text-[10px] text-slate-500 font-mono">${entry.time}</span>
+                        </div>
+                        <p class="text-xs font-medium text-slate-200 leading-snug mt-0.5">${entry.task.full}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function clearHistory() {
+            historyLog = [];
+            renderHistory();
+        }
+
+        // Шпаргалка по всем категориям
+        function openCheatSheet() {
+            if (selectedCategory) {
+                activeCheatSheetCatId = selectedCategory.id;
+            }
+            renderCheatSheet();
+            const modal = document.getElementById('cheatSheetModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeCheatSheet() {
+            const modal = document.getElementById('cheatSheetModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderCheatSheet() {
+            const tabsContainer = document.getElementById('cheatSheetTabs');
+            const contentContainer = document.getElementById('cheatSheetContent');
+
+            tabsContainer.innerHTML = CATEGORIES.map(cat => {
+                const isActive = cat.id === activeCheatSheetCatId;
+                return `
+                    <button onclick="switchCheatSheetTab('${cat.id}')"
+                        class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border ${
+                            isActive
+                                ? 'bg-slate-800 text-white border-amber-500/60'
+                                : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200'
+                        }">
+                        ${cat.icon} ${cat.wheelLabel}
+                    </button>
+                `;
+            }).join('');
+
+            const activeCat = CATEGORIES.find(c => c.id === activeCheatSheetCatId);
+            const excludedSet = excludedTasksMap[activeCat.id];
+
+            let headerHtml = `
+                <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <div class="font-bold text-sm text-white">${activeCat.icon} ${activeCat.fullTitle}</div>
+                        <div class="text-xs text-slate-400">${activeCat.specialNote || activeCat.subtitle}</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${activeCat.badgeBg}">
+                        Всего: ${activeCat.tasks.length}
+                    </span>
+                </div>
+            `;
+
+            const tasksHtml = activeCat.tasks.map((task, i) => {
+                const isExcluded = excludedSet.has(task.full);
+                return `
+                    <div class="p-3 rounded-xl bg-[#0b0d12] border border-slate-800/90 flex items-center justify-between gap-3 ${isExcluded ? 'opacity-45' : ''}">
+                        <div class="flex items-start gap-2.5">
+                            <span class="text-xs font-bold text-slate-500 mt-0.5">${i + 1}.</span>
+                            <span class="text-xs sm:text-sm text-slate-200 ${isExcluded ? 'line-through' : ''}">${task.full}</span>
+                        </div>
+                        ${isExcluded ? '<span class="text-[10px] uppercase font-bold text-amber-400 shrink-0">Выпадало</span>' : ''}
+                    </div>
+                `;
+            }).join('');
+
+            contentContainer.innerHTML = headerHtml + tasksHtml;
+        }
+
+        function switchCheatSheetTab(catId) {
+            activeCheatSheetCatId = catId;
+            renderCheatSheet();
+        }
+
+        function selectCategoryFromCheatSheet() {
+            const cat = CATEGORIES.find(c => c.id === activeCheatSheetCatId);
+            closeCheatSheet();
+            if (cat && !isSpinning) {
+                switchToTasksStage(cat);
+            }
+        }
+
+        function setControlsDisabled(disabled) {
+            document.getElementById('mainSpinBtn').disabled = disabled;
+            document.getElementById('turboSpinBtn').disabled = disabled;
+            document.getElementById('centerSpinBtn').disabled = disabled;
+            const resetBtn = document.getElementById('resetToCategoryBtn');
+            resetBtn.disabled = disabled;
+            resetBtn.classList.toggle('opacity-50', disabled);
+            resetBtn.classList.toggle('pointer-events-none', disabled);
+        }
+
+        // Горячая клавиша Shift + Space для быстрого прокрута
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && e.shiftKey) {
+                const resultModalOpen = !document.getElementById('resultModal').classList.contains('hidden');
+                const cheatSheetOpen = !document.getElementById('cheatSheetModal').classList.contains('hidden');
+                if (!resultModalOpen && !cheatSheetOpen && !isSpinning) {
+                    e.preventDefault();
+                    spinWheel(true);
+                }
+            }
+        });
+
+        // Инициализация при загрузке
+        window.onload = function() {
+            updateSideList();
+            resizeCanvas();
+        };
+    </script>
+</body>
+</html>
